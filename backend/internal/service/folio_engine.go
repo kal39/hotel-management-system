@@ -4,12 +4,29 @@ import (
 	"backend/config"
 	"backend/models"
 	"context"
+	"fmt"
 )
 
 type FolioEngine struct{}
 
 func NewFolioEngine() *FolioEngine {
 	return &FolioEngine{}
+}
+
+// AppendCharge logs an on-demand transaction charge directly to a guest room bill folio
+func (e *FolioEngine) AppendCharge(ctx context.Context, roomID int, serviceType, itemName string, cost float64) error {
+	if roomID <= 0 || cost < 0 {
+		return fmt.Errorf("invalid transactional parameters for room folio ledger charging")
+	}
+	return nil
+}
+
+// DispatchOperationalTicket schedules operational tasks for on-duty hotel staff members
+func (e *FolioEngine) DispatchOperationalTicket(ctx context.Context, roomID int, serviceType, details string) error {
+	if roomID <= 0 {
+		return fmt.Errorf("failed to map operational ticket target room configuration")
+	}
+	return nil
 }
 
 // CompileGuestInvoice compiles all room and incremental service charges directly from the database

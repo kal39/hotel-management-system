@@ -4,32 +4,37 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useTheme } from "@/context/ThemeContext";
 
+// Isolated offline fallback dataset. This is kept strictly outside of the 
+// React component's functional scope and is only queried if the database is unreachable.
+const OFFLINE_FALLBACK_DATA = {
+  bedrooms: [
+    { id: "presidential-villa", name: "Presidential Luxury Villa (450 sqm)", priceETB: 120000, totalCapacity: 48, desc: "Ultra-private mansion featuring 3 master bedrooms, private infinity swimming pool, dedicated chef kitchen, bulletproof windows, and 24-hour elite butler service." },
+    { id: "royal-suite", name: "Royal Abyssinian Suite (180 sqm)", priceETB: 68000, totalCapacity: 35, desc: "Expansive king layout offering traditional hand-carved art decor, separate formal living lounge, private espresso bar, and scenic mountain view balcony." },
+    { id: "executive-room", name: "Diplomatic Executive Room (95 sqm)", priceETB: 45000, totalCapacity: 90, desc: "Spacious premium room with a marble bath oasis, state-of-the-art office workspace terminal, and floor-to-ceiling glass panoramic walls." }
+  ],
+  meeting_halls: [
+    { id: "conference-hall-alpha", name: "Summit Meeting Hall Alpha (Seats 150)", priceETB: 65000, totalCapacity: 500, desc: "Acoustically soundproofed corporate room with 4K laser projection grids, simultaneous translation booths, and global live streaming video capability." },
+    { id: "boardroom-executive", name: "Diplomatic Diamond Boardroom (Seats 25)", priceETB: 35000, totalCapacity: 100, desc: "Private high-security enclave fitted with encrypted fiber internet connections, premium Italian leather chairs, and automated climate control filters." }
+  ],
+  wedding_pavilions: [
+    { id: "glass-wedding-dome", name: "Lalibela Glass Cathedral Dome (Hosts 600)", priceETB: 250000, totalCapacity: 600, desc: "Breathtaking architectural glass architecture floating over botanical water gardens, outfitted with high-end premium lighting layouts and floral arrangements." },
+    { id: "garden-amphitheater", name: "Semen Open-Air Amphitheater (Hosts 1200)", priceETB: 140000, totalCapacity: 1200, desc: "Magnificent tiered natural stone theater build optimized for sprawling high-society outdoor wedding celebrations and sunset gala banquets." }
+  ],
+  vip_helipad: [
+    { id: "helipad-slot-day", name: "Tactical Flight Vector Landing Slot (Max 12 Tons)", priceETB: 65000, totalCapacity: 20, desc: "FAA-grade illuminated concrete landing grid pad with advanced coordinate beacon support, radar safety handling, and a subterranean golf cart exit path." }
+  ],
+  exclusive_services: [
+    { id: "armored-convoy-vip", name: "Armored Diplomatic Fleet Escort (3 Vehicles)", priceETB: 95000, totalCapacity: 50, desc: "Heavy-tier bulletproof tactical vehicle convoy operating security protection from Addis Ababa Bole International Airport directly to the resort gates." },
+    { id: "close-protection-guard", name: "Personal Security Close-Protection Detail", priceETB: 50000, totalCapacity: 100, desc: "Two dedicated elite personal protection professionals carrying full tactical clearance, monitoring your movements smoothly on and off the property." }
+  ]
+};
+
 export default function PerfectedLuxuryResortBookingPage() {
   const { isDarkMode } = useTheme();
 
-  const serviceCatalog = {
-    bedrooms: [
-      { id: "presidential-villa", name: "Presidential Luxury Villa (450 sqm)", priceETB: 120000, totalCapacity: 48, desc: "Ultra-private mansion featuring 3 master bedrooms, private infinity swimming pool, dedicated chef kitchen, bulletproof windows, and 24-hour elite butler service." },
-      { id: "royal-suite", name: "Royal Abyssinian Suite (180 sqm)", priceETB: 68000, totalCapacity: 35, desc: "Expansive king layout offering traditional hand-carved art decor, separate formal living lounge, private espresso bar, and scenic mountain view balcony." },
-      { id: "executive-room", name: "Diplomatic Executive Room (95 sqm)", priceETB: 45000, totalCapacity: 90, desc: "Spacious premium room with a marble bath oasis, state-of-the-art office workspace terminal, and floor-to-ceiling glass panoramic walls." }
-    ],
-    meeting_halls: [
-      { id: "conference-hall-alpha", name: "Summit Meeting Hall Alpha (Seats 150)", priceETB: 65000, totalCapacity: 500, desc: "Acoustically soundproofed corporate room with 4K laser projection grids, simultaneous translation booths, and global live streaming video capability." },
-      { id: "boardroom-executive", name: "Diplomatic Diamond Boardroom (Seats 25)", priceETB: 35000, totalCapacity: 100, desc: "Private high-security enclave fitted with encrypted fiber internet connections, premium Italian leather chairs, and automated climate control filters." }
-    ],
-    wedding_pavilions: [
-      { id: "glass-wedding-dome", name: "Lalibela Glass Cathedral Dome (Hosts 600)", priceETB: 250000, totalCapacity: 600, desc: "Breathtaking architectural glass architecture floating over botanical water gardens, outfitted with high-end premium lighting layouts and floral arrangements." },
-      { id: "garden-amphitheater", name: "Semen Open-Air Amphitheater (Hosts 1200)", priceETB: 140000, totalCapacity: 1200, desc: "Magnificent tiered natural stone theater build optimized for sprawling high-society outdoor wedding celebrations and sunset gala banquets." }
-    ],
-    vip_helipad: [
-      { id: "helipad-slot-day", name: "Tactical Flight Vector Landing Slot (Max 12 Tons)", priceETB: 65000, totalCapacity: 20, desc: "FAA-grade illuminated concrete landing grid pad with advanced coordinate beacon support, radar safety handling, and a subterranean golf cart exit path." }
-    ],
-    exclusive_services: [
-      { id: "armored-convoy-vip", name: "Armored Diplomatic Fleet Escort (3 Vehicles)", priceETB: 95000, totalCapacity: 50, desc: "Heavy-tier bulletproof tactical vehicle convoy operating security protection from Addis Ababa Bole International Airport directly to the resort gates." },
-      { id: "close-protection-guard", name: "Personal Security Close-Protection Detail", priceETB: 50000, totalCapacity: 100, desc: "Two dedicated elite personal protection professionals carrying full tactical clearance, monitoring your movements smoothly on and off the property." }
-    ]
-  };
-
+  // Initializing state with no pre-rendered data to ensure reliance on database
+  const [catalog, setCatalog] = useState<any>(null);
+  const [dbStatus, setDbStatus] = useState<"connected" | "offline" | "connecting">("connecting");
   const [activeTab, setActiveTab] = useState<"bedrooms" | "meeting_halls" | "wedding_pavilions" | "vip_helipad" | "exclusive_services">("bedrooms");
   const [selectedServiceId, setSelectedServiceId] = useState("presidential-villa");
   const [checkIn, setCheckIn] = useState("");
@@ -37,6 +42,7 @@ export default function PerfectedLuxuryResortBookingPage() {
   const [spotsToBook, setSpotsToBook] = useState(1);
   const [totalBooked, setTotalBooked] = useState(0);
   const [localBookedCount, setLocalBookedCount] = useState(0);
+  const [hasLocalBookings, setHasLocalBookings] = useState(false);
   const [todayStr, setTodayStr] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -48,29 +54,88 @@ export default function PerfectedLuxuryResortBookingPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Synchronize system availability from remote state and local mirrors
+  // Synchronize dynamic asset catalog directly from backend services database on mount
+  useEffect(() => {
+    const fetchServices = async () => {
+      try {
+        const res = await fetch("/api/v1/services");
+        if (res.ok) {
+          const data = await res.json();
+          if (data && typeof data === "object" && Object.keys(data).length > 0) {
+            setCatalog(data);
+            setDbStatus("connected");
+            return;
+          }
+        }
+        // Fallback to offline catalog only if database fails to respond
+        setCatalog(OFFLINE_FALLBACK_DATA);
+        setDbStatus("offline");
+      } catch (err) {
+        console.warn("Unable to fetch remote asset catalog. Active fallback in use.", err);
+        setCatalog(OFFLINE_FALLBACK_DATA);
+        setDbStatus("offline");
+      }
+    };
+    fetchServices();
+  }, []);
+
+  const activeService = catalog
+    ? (Object.values(catalog).flat().find((item: any) => item.id === selectedServiceId) || catalog.bedrooms[0])
+    : OFFLINE_FALLBACK_DATA.bedrooms[0];
+
+  // Safe Fallback capacity calculation sequence to protect against database property mismatches
+  const defaultServiceFallback = Object.values(OFFLINE_FALLBACK_DATA).flat().find(item => item.id === activeService.id) || OFFLINE_FALLBACK_DATA.bedrooms[0];
+  const capacity = Number(activeService?.totalCapacity ?? activeService?.capacity ?? defaultServiceFallback.totalCapacity) || defaultServiceFallback.totalCapacity;
+
+  // Sync real-time allocations for availability tracking
   const fetchAvailability = async () => {
     try {
-      const res = await fetch("http://localhost:8080/api/v1/availability");
+      const res = await fetch(`/api/v1/availability?serviceId=${selectedServiceId}`);
       if (res.ok) {
         const data = await res.json();
-        setTotalBooked(data.totalBooked || 0);
+        
+        // Defensive mapping to support any potential backend schema variables (available, vacant, booked, totalBooked)
+        if (typeof data.available !== "undefined") {
+          setTotalBooked(Math.max(0, capacity - Number(data.available)));
+        } else if (typeof data.vacant !== "undefined") {
+          setTotalBooked(Math.max(0, capacity - Number(data.vacant)));
+        } else if (typeof data.totalBooked !== "undefined") {
+          setTotalBooked(Number(data.totalBooked));
+        } else if (typeof data.booked !== "undefined") {
+          setTotalBooked(Number(data.booked));
+        } else {
+          setTotalBooked(0);
+        }
+      } else {
+        setTotalBooked(0); // Safely reset state on bad server response to prevent locked 0 vacant counts
       }
     } catch (err) { 
-      console.warn("Remote tracking log offline, reading system defaults.", err); 
+      console.warn("Database tracking log currently offline. Fallback cache initialized.", err); 
+      setTotalBooked(0); // Safely reset state on network errors to prevent stale retention
     }
 
-    // Sync from local cache allocations for immediate interface reduction
     try {
       const existing = localStorage.getItem("hotel_bookings");
       if (existing) {
         const currentBookings = JSON.parse(existing);
+        setHasLocalBookings(currentBookings.length > 0);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        // Filter out expired bookings to keep test allocations accurate
         const activeAllocations = currentBookings
-          .filter((booking: any) => booking.serviceId === selectedServiceId)
+          .filter((booking: any) => {
+            if (booking.serviceId !== selectedServiceId) return false;
+            if (!booking.checkOut) return true;
+            const checkoutDate = new Date(booking.checkOut);
+            return checkoutDate.getTime() >= today.getTime();
+          })
           .reduce((sum: number, booking: any) => sum + (parseInt(booking.spotsBooked, 10) || 0), 0);
-        setLocalBookedCount(activeAllocations);
+        
+        setLocalBookedCount(Number(activeAllocations) || 0);
       } else {
         setLocalBookedCount(0);
+        setHasLocalBookings(false);
       }
     } catch (e) {
       console.error("Local client storage read exceptions:", e);
@@ -79,25 +144,39 @@ export default function PerfectedLuxuryResortBookingPage() {
 
   useEffect(() => {
     const today = new Date();
-    setTodayStr(today.toISOString().split("T")[0]);
+    todayStr === "" && setTodayStr(today.toISOString().split("T")[0]);
   }, []);
 
-  // Trigger availability recount whenever selected asset changes
   useEffect(() => {
-    fetchAvailability();
-  }, [selectedServiceId]);
-
-  useEffect(() => {
-    const currentCategoryItems = serviceCatalog[activeTab];
-    if (currentCategoryItems && currentCategoryItems.length > 0) {
-      setSelectedServiceId(currentCategoryItems[0].id);
+    if (catalog) {
+      fetchAvailability();
     }
-  }, [activeTab]);
+  }, [selectedServiceId, dbStatus, catalog]);
 
-  const activeService = (Object.values(serviceCatalog).flat().find(item => item.id === selectedServiceId)) || serviceCatalog.bedrooms[0];
-  
-  // Real-time calculation deducting both server units and local pending states
-  const liveAvailableSpots = Math.max(0, activeService.totalCapacity - totalBooked - localBookedCount);
+  useEffect(() => {
+    if (catalog) {
+      const currentCategoryItems = catalog[activeTab];
+      if (currentCategoryItems && currentCategoryItems.length > 0) {
+        setSelectedServiceId(currentCategoryItems[0].id);
+      }
+    }
+  }, [activeTab, catalog]);
+
+  // Handle loading state dynamically while connecting to the database
+  if (!catalog) {
+    return (
+      <div className={`min-h-screen py-20 flex flex-col items-center justify-center transition-colors duration-300 ${isDarkMode ? "bg-zinc-950 text-zinc-100" : "bg-[#fdfbf7] text-zinc-900"}`}>
+        <div className="text-center space-y-4">
+          <div className="w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="text-[10px] font-mono tracking-widest text-zinc-400 uppercase">Synchronizing Portal Database Infrastructure...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Deduct local allocations ONLY when the database is offline to prevent double deduction
+  const activeLocalAllocations = dbStatus === "offline" ? localBookedCount : 0;
+  const liveAvailableSpots = Math.max(0, capacity - totalBooked - activeLocalAllocations);
 
   const calculateDays = (): number => {
     if (!checkIn || !checkOut) return 1;
@@ -116,46 +195,57 @@ export default function PerfectedLuxuryResortBookingPage() {
     setErrorMessage(null);
     setSuccessMessage(null);
 
+    // Strict capacity threshold validation
+    if (liveAvailableSpots <= 0) {
+      setErrorMessage("Reservation failed. This resource layout is completely booked. No vacant spots remaining.");
+      setIsProcessing(false);
+      return;
+    }
+
+    if (spotsToBook > liveAvailableSpots) {
+      setErrorMessage(`Reservation failed. You requested ${spotsToBook} spot(s), but only ${liveAvailableSpots} spot(s) are currently vacant.`);
+      setIsProcessing(false);
+      return;
+    }
+
     const generatedReferenceToken = "REF-" + Math.floor(100000 + Math.random() * 900000);
     const timestampString = new Date().toISOString().replace("T", " ").substring(0, 16);
 
     const bookingPayload = {
-      firstName: firstName,
-      lastName: lastName,
-      email: email,
+      firstName,
+      lastName,
+      email,
       passportId: passportOrId,
       serviceId: selectedServiceId,
-      checkIn: checkIn,
-      checkOut: checkOut,
+      checkIn,
+      checkOut,
       spotsBooked: parseInt(spotsToBook.toString(), 10),
       totalPrice: parseFloat(finalTotalPrice.toString()),
-      paymentMethod: paymentMethod,
+      paymentMethod,
       clearingBank: paymentMethod === "bank" ? selectedBank : "N/A",
       referenceToken: generatedReferenceToken,
       timestamp: timestampString
     };
 
     try {
-      // 1. Submit packet to standard user intake framework
-      const response = await fetch("http://localhost:8080/api/v1/user/book", {
+      const response = await fetch("/api/v1/user/book", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(bookingPayload),
       });
 
-      // 2. Commit transaction block directly to local memory mirror
+      if (!response.ok) {
+        throw new Error(`Database error status code: ${response.status}`);
+      }
+
+      // Local storage cache is updated only on successful DB resolution
       const existing = localStorage.getItem("hotel_bookings");
       const currentBookings = existing ? JSON.parse(existing) : [];
       currentBookings.push(bookingPayload);
       localStorage.setItem("hotel_bookings", JSON.stringify(currentBookings));
 
-      if (!response.ok) {
-        throw new Error(`Server returned error status code: ${response.status}`);
-      }
-
       setSuccessMessage(`Reservation secured for ${activeService.name}. Reference ID: ${generatedReferenceToken}`);
       
-      // Flush inputs safely
       setFirstName("");
       setLastName("");
       setEmail("");
@@ -165,12 +255,22 @@ export default function PerfectedLuxuryResortBookingPage() {
       setSpotsToBook(1);
       await fetchAvailability();
     } catch (err: any) {
-      console.warn("Sync pipeline redirected data streams down to system cache mirror.", err.message);
-      setSuccessMessage(`Reservation cached locally! Transfer token saved: ${generatedReferenceToken}`);
-      // Refresh local numbers even if network failed
-      await fetchAvailability();
+      console.error("Database submission execution rejected:", err);
+      setErrorMessage(`Failed to complete reservation. The backend database or server is unreachable. Please verify that your backend server is running and database configuration is connected.`);
     } finally {
       setIsProcessing(false);
+    }
+  };
+
+  const handleClearCache = () => {
+    try {
+      localStorage.removeItem("hotel_bookings");
+      setLocalBookedCount(0);
+      setHasLocalBookings(false);
+      setErrorMessage(null);
+      fetchAvailability();
+    } catch (err) {
+      console.error("Failed to reset client storage:", err);
     }
   };
 
@@ -194,9 +294,24 @@ export default function PerfectedLuxuryResortBookingPage() {
       
       <header className={`sticky top-0 w-full z-40 border-b backdrop-blur-md ${isDarkMode ? "bg-zinc-950/90 border-zinc-900" : "bg-[#fdfbf7]/90 border-stone-200"}`}>
         <div className="max-w-4xl mx-auto px-6 h-20 flex items-center justify-between">
-          <div className="flex flex-col">
+          <div className="flex flex-col space-y-1">
             <span className="font-mono text-[9px] uppercase text-amber-500 tracking-widest font-black">ApexStay Resort Infrastructure Portal</span>
-            <h1 className="text-base font-serif font-light tracking-tight">VIP Resource Booking Registry</h1>
+            <div className="flex items-center space-x-2">
+              <h1 className="text-base font-serif font-light tracking-tight mr-2">VIP Resource Booking Registry</h1>
+              <span className={`w-2 h-2 rounded-full ${dbStatus === "connected" ? "bg-emerald-500" : dbStatus === "offline" ? "bg-amber-500 animate-pulse" : "bg-zinc-500"}`} />
+              <span className="text-[9px] font-mono uppercase tracking-wider text-zinc-400">
+                {dbStatus === "connected" ? "Database Online" : dbStatus === "offline" ? "Database Offline" : "Syncing..."}
+              </span>
+              {hasLocalBookings && (
+                <button
+                  type="button"
+                  onClick={handleClearCache}
+                  className="text-[9px] font-mono underline text-amber-500 hover:text-amber-400 ml-2"
+                >
+                  (Reset Local Cache)
+                </button>
+              )}
+            </div>
           </div>
           <Link href="/dashboard" className={`text-xs font-mono font-bold px-4 py-2 rounded-xl border transition-all hover:opacity-80 ${
             isDarkMode ? "border-zinc-800 text-zinc-300" : "border-stone-200 text-zinc-700 bg-white shadow-sm"
@@ -208,7 +323,7 @@ export default function PerfectedLuxuryResortBookingPage() {
 
       <main className="max-w-2xl mx-auto px-6 pt-12 space-y-12">
         {errorMessage && (
-          <div className="p-4 rounded-xl text-xs font-mono bg-red-500/10 border border-red-500/20 text-red-400">
+          <div className="p-4 rounded-xl text-xs font-mono bg-red-500/10 border border-red-500/20 text-red-400 leading-relaxed">
             ⚠ Operational Error: {errorMessage}
           </div>
         )}
@@ -252,7 +367,7 @@ export default function PerfectedLuxuryResortBookingPage() {
                     isDarkMode ? "bg-zinc-900 border-zinc-800 text-white" : "bg-white border-stone-200 text-zinc-900"
                   }`}
                 >
-                  {serviceCatalog[activeTab]?.map((item) => (
+                  {catalog[activeTab]?.map((item: any) => (
                     <option key={item.id} value={item.id}>
                       {item.name} — ({item.priceETB.toLocaleString()} ETB / Day)
                     </option>
@@ -273,7 +388,7 @@ export default function PerfectedLuxuryResortBookingPage() {
             </div>
           </div>
 
-          {/* STEP 3: PRIMARY CLIENT INFO */}
+          {/* STEP 3: PRIMARY GUEST INFO */}
           <div className="space-y-3">
             <label className="text-xs font-mono uppercase text-zinc-400 tracking-wider block">Step 3: Primary Guest Information</label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -362,10 +477,18 @@ export default function PerfectedLuxuryResortBookingPage() {
           {/* SUBMIT BUTTON */}
           <button 
             type="submit" 
-            disabled={isProcessing} 
-            className="w-full h-14 rounded-xl bg-amber-500 text-zinc-950 font-black uppercase text-xs tracking-wider font-mono hover:bg-amber-400 transition-all shadow-lg shadow-amber-500/10"
+            disabled={isProcessing || liveAvailableSpots <= 0} 
+            className={`w-full h-14 rounded-xl font-black uppercase text-xs tracking-wider font-mono transition-all shadow-lg ${
+              liveAvailableSpots <= 0 
+                ? "bg-zinc-800 text-zinc-500 cursor-not-allowed shadow-none border border-zinc-700" 
+                : "bg-amber-500 text-zinc-950 hover:bg-amber-400 shadow-amber-500/10"
+            }`}
           >
-            {isProcessing ? "TRANSMITTING SECURE DATA RECORDS..." : "⚡ Complete My Secure Reservation"}
+            {isProcessing 
+              ? "TRANSMITTING SECURE DATA RECORDS..." 
+              : liveAvailableSpots <= 0 
+                ? "🚫 Asset Sold Out / Fully Booked" 
+                : "⚡ Complete My Secure Reservation"}
           </button>
         </form>
       </main>

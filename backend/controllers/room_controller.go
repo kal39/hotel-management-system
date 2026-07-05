@@ -1,79 +1,68 @@
 package controllers
 
 import (
-	"backend/models"
+	"database/sql"
 	"encoding/json"
 	"net/http"
-	"strings"
 )
 
-type RoomController struct{}
-
-func NewRoomController() *RoomController {
-	return &RoomController{}
+type RoomController struct {
+	DB *sql.DB
 }
 
-func (c *RoomController) GetServicesCatalog(w http.ResponseWriter, r *http.Format) {
+// GetAssetProfile pulls a single layout profile block directly from the active room table row
+func (c *RoomController) GetAssetProfile(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-
-	if r.Method == "OPTIONS" {
-		w.WriteHeader(http.StatusOK)
+	id := r.URL.Query().Get("id")
+	if id == "" {
+		http.Error(w, `{"error": "Missing item validation target ID"}`, http.StatusBadRequest)
 		return
 	}
 
-	// Master Dictionary Definition covering all available services
-	catalog := map[string]models.ServiceProfile{
-		"rooms": {
-			Title:         "Bespoke Bedrooms & Sanctuaries",
-			Subtitle:      "Automated Circadian Havens",
-			CapacityStats: "48 Master Suites",
-			Icon:          "🛌",
-		},
-		"coffee-house": {
-			Title:         "Traditional Bunna Ceremonial Pavilion",
-			Subtitle:      "The Sanctuary of Historic Roasts",
-			CapacityStats: "Ceremonies Hourly",
-			Icon:          "☕",
-		},
-		"ethio-jazz": {
-			Title:         "The Mulatu Astatke Ethio-Jazz Lounge",
-			Subtitle:      "Abyssinian Modal Renaissance Soundscapes",
-			CapacityStats: "Live Performances Nightly",
-			Icon:          "🎷",
-		},
-		"habesha-gastronomy": {
-			Title:         "Imperial Agelgil Gastronomy Hall",
-			Subtitle:      "Highland Royalty Culinary Arts",
-			CapacityStats: "Michelin-Standard Hospitality",
-			Icon:          "🍲",
-		},
-	}
+	var totalCapacity, allocatedCapacity int
+	var name, description string
+	var priceETB float64
 
-	rawParam := r.URL.Query().Get("id")
-	idParam := strings.ToLower(strings.TrimSpace(rawParam))
-	idParam = strings.ReplaceAll(idParam, "\"", "")
+	// Query individual asset parameters
+	err := c.DB.QueryRow("SELECT name, price_etb, total_capacity, description FROM rooms WHERE id = $1", id).
+		Scan(&name, &priceETB, &totalCapacity, &description)
 
-	// Comprehensive matching cross-reference strategy
-	if strings.Contains(idParam, "room") {
-		idParam = "rooms"
-	} else if strings.Contains(idParam, "coffee") || strings.Contains(idParam, "bunna") {
-		idParam = "coffee-house"
-	} else if strings.Contains(idParam, "jazz") {
-		idParam = "ethio-jazz"
-	} else if strings.Contains(idParam, "gastronomy") || strings.Contains(idParam, "habesha") {
-		idParam = "habesha-gastronomy"
-	}
-
-	selectedAsset, match := catalog[idParam]
-	if !match {
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Registry key unlocalized"})
+	if err == sql.ErrNoRows {
+		http.Error(w, `{"error": "Asset profile allocation matrix not found"}`, http.StatusNotFound)
+		return
+	} else if err != nil {
+		http.Error(w, `{"error": "Database read exception encountered"}`, http.StatusInternalServerError)
 		return
 	}
 
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(selectedAsset)
+	// Calculate true real-time booking allocations inside the live database
+	err = c.DB.QueryRow("SELECT COALESCE(SUM(spots_booked), 0) FROM bookings WHERE service_id = $1", id).
+		Scan(&allocatedCapacity)
+	if err != nil {
+		allocatedCapacity = 0
+	}
+
+	responsePayload := map[string]interface{}{
+		"id":                id,
+		"name":              name,
+		"priceETB":          priceETB,
+		"totalCapacity":     totalCapacity,
+		"allocatedCapacity": allocatedCapacity,
+		"description":       description,
+	}
+
+	json.NewEncoder(w).Encode(responsePayload)
+}
+
+// GetGlobalAvailability provides fallback global counts across all assets for the dashboard telemetry array
+func (c *RoomController) GetGlobalAvailability(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+
+	var totalBooked int
+	err := c.DB.QueryRow("SELECT COALESCE(SUM(spots_booked), 0) FROM bookings").Scan(&totalBooked)
+	if err != nil {
+		totalBooked = 0
+	}
+
+	json.NewEncoder(w).Encode(map[string]int{"totalBooked": totalBooked})
 }
